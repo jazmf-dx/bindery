@@ -584,12 +584,28 @@ mod tests {
                 db::Place::Root {
                     id: root,
                     dir: dir.into(),
+                    deep: false,
                 },
             )
         };
         assert_eq!(at(""), ["top.pdf"]);
         assert!(at("議事録").is_empty());
         assert_eq!(at("議事録/2026"), ["11月.docx"]);
+        // 下のフォルダの中身も含める（「サブフォルダの内容も表示」）
+        let deep = |dir: &str| {
+            names(
+                &conn,
+                db::Place::Root {
+                    id: root,
+                    dir: dir.into(),
+                    deep: true,
+                },
+            )
+        };
+        assert_eq!(deep(""), ["11月.docx", "top.pdf"]);
+        assert_eq!(deep("議事録"), ["11月.docx"]);
+        assert_eq!(deep("議事録/2026"), ["11月.docx"]);
+        assert!(deep("空").is_empty());
         // 扱うファイルが無いフォルダ（空）は出さない。上のフォルダは木をつなぐために出す
         let dirs = &db::list_roots(&conn).unwrap()[0].dirs;
         let dirs: Vec<_> = dirs.iter().map(|x| (x.path.as_str(), x.count)).collect();

@@ -67,7 +67,7 @@ export type Place =
   /** 最近、中身が変わったものと新しく増えたもの（src-tauri/src/db.rs `RECENT_DAYS` 日のうちに気付いたもの）。 */
   | { kind: "recent" }
   /** 登録フォルダ（`dir` が空）か、その中のフォルダ。直接入っているものだけ。 */
-  | { kind: "root"; id: number; dir: string }
+  | { kind: "root"; id: number; dir: string; /** 下のフォルダの中身も含める（「サブフォルダの内容も表示」）。 */ deep?: boolean }
   | { kind: "tag"; id: number }
   | { kind: "folder"; id: number };
 

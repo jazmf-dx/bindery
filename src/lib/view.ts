@@ -136,8 +136,9 @@ export type SubDir = { path: string; name: string; count: number };
  * 登録フォルダ・中のフォルダを開いているとき、そのすぐ下のフォルダ（名前の順）。
  * 絞り込み・条件で絞っているときは出さない（探しているのはファイルなので）。
  */
-export function childDirs(roots: Root[], place: Place, narrowing: boolean): SubDir[] {
-  if (place.kind !== "root" || narrowing) return [];
+export function childDirs(roots: Root[], place: Place, narrowing: boolean, deep = false): SubDir[] {
+  // 下のフォルダの中身を並べているときは、フォルダの行は出さない
+  if (place.kind !== "root" || narrowing || deep) return [];
   const root = roots.find((r) => r.id === place.id);
   if (!root) return [];
   const prefix = place.dir ? `${place.dir}/` : "";
@@ -208,6 +209,8 @@ export type Prefs = {
   density: Density;
   rowLines: boolean;
   stripes: boolean;
+  /** 登録フォルダ・中のフォルダで、下のフォルダのファイルも一覧に出すか。 */
+  subfolders: boolean;
   sidebarOpen: boolean;
   detailsOpen: boolean;
   sidebarWidth: number;
@@ -222,6 +225,7 @@ export const DEFAULT_PREFS: Prefs = {
   density: "normal",
   rowLines: false,
   stripes: false,
+  subfolders: false,
   sidebarOpen: true,
   detailsOpen: true,
   sidebarWidth: PANEL_WIDTH.sidebar.initial,
@@ -239,6 +243,7 @@ export function loadPrefs(): Prefs {
       density: DENSITIES.includes(v.density as Density) ? (v.density as Density) : "normal",
       rowLines: v.rowLines === true,
       stripes: v.stripes === true,
+      subfolders: v.subfolders === true,
       sidebarOpen: v.sidebarOpen !== false,
       detailsOpen: v.detailsOpen !== false,
       sidebarWidth: num(v.sidebarWidth, "sidebar"),

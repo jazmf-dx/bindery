@@ -15,6 +15,7 @@ import { ResizeHandle } from "./components/ResizeHandle";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ShortcutHelp } from "./components/ShortcutHelp";
 import { Sidebar } from "./components/Sidebar";
+import { StatusBar } from "./components/StatusBar";
 import { Toasts } from "./components/Toasts";
 import { Toolbar } from "./components/Toolbar";
 import { api, FILES_CHANGED, SCAN_STATE } from "./lib/api";
@@ -56,6 +57,7 @@ export default function App() {
         <Toolbar />
         <FileList />
         <Preview />
+        <StatusBar />
       </main>
       <SidePanel panel="details" open={prefs.detailsOpen} width={prefs.detailsWidth} resizing={resizing} onResizing={setResizing}>
         <Details />

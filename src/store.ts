@@ -126,6 +126,8 @@ type State = {
   /** Shift クリックの起点。 */
   anchor: number | null;
   scanning: boolean;
+  /** 最後に読み込み（照合）が終わった日時（ミリ秒）。このアプリを開いてから 1 度も終わっていなければ null。 */
+  scannedAt: number | null;
   missingCount: number;
   recentCount: number;
   drag: Drag | null;
@@ -154,6 +156,8 @@ type State = {
   toggleColumn: (column: Column) => void;
   /** リストの見た目（行の高さ・線・1 行おきの色）を変える。 */
   setListLook: (look: Partial<Pick<Prefs, "density" | "rowLines" | "stripes">>) => void;
+  /** 「サブフォルダの内容も表示」を切り替えて、一覧を読み直す。 */
+  toggleSubfolders: () => void;
   toggleSidebar: () => void;
   toggleDetails: () => void;
   setPanelWidth: (panel: Panel, px: number) => void;
@@ -234,11 +238,11 @@ async function attempt(title: string, f: () => Promise<unknown>) {
 }
 
 /** 今の状態から、一覧に出す行と、まだ見えている選択を作り直す。 */
-function refresh(s: Pick<State, "allFiles" | "query" | "filters" | "sort" | "recentSort" | "place" | "tags" | "selected" | "roots" | "dirFocus">) {
+function refresh(s: Pick<State, "allFiles" | "query" | "filters" | "sort" | "recentSort" | "place" | "tags" | "selected" | "roots" | "dirFocus" | "prefs">) {
   const recent = s.place.kind === "recent";
   const files = visible(s.allFiles, s.query, s.filters, recent ? s.recentSort : s.sort, recent, s.tags);
   const still = new Set(files.map((f) => f.id));
-  const subdirs = childDirs(s.roots, s.place, s.query.trim() !== "" || hasFilters(s.filters));
+  const subdirs = childDirs(s.roots, s.place, s.query.trim() !== "" || hasFilters(s.filters), s.prefs.subfolders);
   const dirFocus = s.dirFocus !== null && subdirs.some((d) => d.path === s.dirFocus) ? s.dirFocus : null;
   return { files, subdirs, dirFocus, selected: s.selected.filter((id) => still.has(id)) };
 }
@@ -260,6 +264,7 @@ export const useStore = create<State>((set, get) => ({
   selected: [],
   anchor: null,
   scanning: false,
+  scannedAt: null,
   missingCount: 0,
   recentCount: 0,
   drag: null,
@@ -286,7 +291,7 @@ export const useStore = create<State>((set, get) => ({
             api.listRoots(),
             api.listTags(),
             api.listVFolders(),
-            api.listFiles(place),
+            api.listFiles(place.kind === "root" ? { ...place, deep: get().prefs.subfolders } : place),
           ]);
           // 選んでいた場所が無くなった（外した・消した）ら「すべてのファイル」へ
           const gone =
@@ -382,6 +387,10 @@ export const useStore = create<State>((set, get) => ({
     setPrefs({ columns: COLUMNS.filter((c) => (c === column ? !columns.includes(c) : columns.includes(c))) });
   },
   setListLook: (look) => setPrefs(look),
+  toggleSubfolders: () => {
+    setPrefs({ subfolders: !get().prefs.subfolders });
+    void get().load();
+  },
   toggleSidebar: () => setPrefs({ sidebarOpen: !get().prefs.sidebarOpen }),
   toggleDetails: () => setPrefs({ detailsOpen: !get().prefs.detailsOpen }),
   setPanelWidth: (panel, px) => setPrefs(panel === "sidebar" ? { sidebarWidth: clampWidth(panel, px) } : { detailsWidth: clampWidth(panel, px) }),
@@ -462,7 +471,7 @@ export const useStore = create<State>((set, get) => ({
     else set({ selected: [next.id], anchor: next.id, dirFocus: null });
   },
 
-  setScanning: (scanning) => set({ scanning }),
+  setScanning: (scanning) => set((s) => ({ scanning, scannedAt: s.scanning && !scanning ? Date.now() : s.scannedAt })),
   setDrag: (drag) => set({ drag }),
   setEditing: (editing) => set({ editing }),
 

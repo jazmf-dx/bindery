@@ -5,7 +5,7 @@
  * 条件が無いときも同じ高さで出す（一覧の位置を変えない）。
  */
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ListFilter, Tag as TagIcon, X } from "lucide-react";
+import { ChevronDown, FolderTree, ListFilter, Tag as TagIcon, X } from "lucide-react";
 import type { FileRow } from "../lib/api";
 import { iconKindName, iconKindOf, ICON_KINDS } from "../lib/kinds";
 import { facetCounts, hasFilters, NO_FILTERS, withinSince, type FilterKey, type Within } from "../lib/view";
@@ -129,6 +129,7 @@ export function FilterRow({ display }: { display?: ReactNode }) {
           <NoteMenu />
         </Pill>
       </div>
+      <SubfolderToggle />
       {/* 外すものが無くても場所は取っておく（押せないだけ。右のものを動かさない） */}
       <button
         className="ghost h-7 shrink-0 rounded-md px-2 text-dim disabled:off"
@@ -141,6 +142,35 @@ export function FilterRow({ display }: { display?: ReactNode }) {
       </button>
       {display && <div className="flex shrink-0 items-center gap-2">{display}</div>}
     </div>
+  );
+}
+
+/**
+ * 「サブフォルダの内容も表示」（登録フォルダ・中のフォルダを開いているときだけ。stockroom の同名の操作と同じ位置）。
+ * 入れると、下のフォルダのファイルも一覧に並べる（フォルダの行は出さない）。「このフォルダだけ」で登録したフォルダは、
+ * 下を読んでいないので押せない。選んだ状態は端末に覚える。
+ */
+function SubfolderToggle() {
+  const place = useStore((s) => s.place);
+  const roots = useStore((s) => s.roots);
+  const on = useStore((s) => s.prefs.subfolders);
+  const toggle = useStore((s) => s.toggleSubfolders);
+  if (place.kind !== "root") return null;
+  const root = roots.find((r) => r.id === place.id);
+  const off = !root?.recursive;
+  return (
+    <button
+      aria-pressed={on && !off}
+      disabled={off}
+      title={off ? "このフォルダはサブフォルダを読まずに登録しているので、下のファイルはありません（登録し直すと読み込みます）" : "下のフォルダのファイルも、一覧に並べます"}
+      onClick={toggle}
+      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 whitespace-nowrap disabled:off ${
+        on && !off ? "border-tonal-edge bg-tonal text-on-tonal" : "ghost text-fg/85"
+      }`}
+    >
+      <FolderTree size={13} />
+      <span className="@max-5xl:hidden">サブフォルダの内容も表示</span>
+    </button>
   );
 }
 
