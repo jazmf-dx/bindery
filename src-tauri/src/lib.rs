@@ -8,6 +8,7 @@ pub mod library;
 pub mod preview;
 pub mod proxy;
 pub mod scan;
+pub mod settings;
 #[cfg(windows)]
 pub mod win_office;
 
@@ -147,7 +148,9 @@ pub fn run() {
             scan_status,
             reveal_log,
             system_proxy,
-            open_release_page
+            open_release_page,
+            get_app_settings,
+            set_app_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

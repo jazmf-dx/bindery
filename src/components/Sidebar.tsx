@@ -6,8 +6,7 @@
  * 行を右クリックすると OS のメニューを出す（contextMenu.ts）。
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronRight, Folder, FolderOpen, FolderPlus, HelpCircle, History, Inbox, Keyboard, Layers, Monitor, Moon, PanelLeftClose, Plus, Sun, Tag as TagIcon, X } from "lucide-react";
-import { APPEARANCES } from "../lib/appearance";
+import { ChevronRight, Folder, FolderOpen, FolderPlus, HelpCircle, History, Inbox, Keyboard, Layers, PanelLeftClose, Plus, Tag as TagIcon, X } from "lucide-react";
 import type { Dir, Place, Root, Tag, VFolder } from "../lib/api";
 import { command, keyLabel, runCommand } from "../lib/commands";
 import { openMenu, type Entry } from "../lib/contextMenu";
@@ -106,8 +105,7 @@ export function Sidebar() {
           <Row icon={<FolderPlus size={15} />} label="フォルダを登録…" dim onClick={() => runCommand("folder.add")} />
         </Section>
       </nav>
-      {/* stockroom と同じく、下の端に外観とショートカットの一覧 */}
-      <AppearanceRow />
+      {/* stockroom と同じく、下の端にショートカットの一覧（外観はツールバーのボタンと設定画面） */}
       <button
         onClick={() => runCommand("help.shortcuts")}
         className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2 text-[12px] text-dim hover:bg-ink/5 hover:text-fg"
@@ -153,38 +151,6 @@ function SidebarHide({ className }: { className: string }) {
   );
 }
 
-/**
- * 外観（システム／ライト／ダーク）。アプリ全体の設定なので、ショートカット一覧と並べてサイドバーの下端に置く
- * （stockroom の AppearanceRow と同じ）。3 つ並べて、いまどれかを見せる。
- */
-function AppearanceRow() {
-  const current = useStore((s) => s.appearance);
-  const setAppearance = useStore((s) => s.setAppearance);
-  const icon = { system: <Monitor size={13} />, light: <Sun size={13} />, dark: <Moon size={13} /> };
-  return (
-    <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-1.5 text-[12px] text-dim">
-      外観
-      <div role="group" aria-label="外観" className="ml-auto flex h-6 items-stretch rounded-md track">
-        {APPEARANCES.map((a) => {
-          const on = a.key === current;
-          return (
-            <button
-              key={a.key}
-              aria-pressed={on}
-              title={`${a.label}（${keyLabel("view.appearance")} で次へ）`}
-              aria-label={a.label}
-              onClick={() => setAppearance(a.key)}
-              className={`flex w-7 items-center justify-center rounded ${on ? "thumb" : "text-fg/85 hover:bg-hover hover:text-fg"}`}
-            >
-              {icon[a.key]}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 function Row({ icon, label, count, title, active, dim, depth = 0, drop, twisty, onClick, onDoubleClick, onMouseDown, menu, trailing }: RowProps) {
   return (
     <div
@@ -196,12 +162,12 @@ function Row({ icon, label, count, title, active, dim, depth = 0, drop, twisty, 
       onMouseDown={onMouseDown}
       onContextMenu={menu ? (e) => openMenu(e, menu) : undefined}
       style={{ paddingLeft: 8 + depth * 14 }}
-      className={`group flex cursor-default items-center gap-2 rounded-md py-1 pr-1.5 data-[over]:!bg-tonal data-[over]:!text-on-tonal ${active ? "bg-chosen" : "ghost"} ${dim ? "text-dim" : ""}`}
+      className={`group flex h-7 cursor-default items-center gap-1.5 rounded-md pr-2 transition-[background-color,transform,box-shadow] duration-150 data-[over]:scale-[1.03] data-[over]:!bg-accent-fill data-[over]:!text-white data-[over]:shadow-lg data-[over]:shadow-accent/30 ${active ? "bg-accent/25 text-fg" : "hover:bg-ink/5"} ${dim ? "text-dim" : ""}`}
     >
       {twisty}
-      {icon}
+      <span className="shrink-0 text-dim group-data-[over]:text-white">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {count !== undefined && <span className="text-[11px] text-dim tabular-nums">{count}</span>}
+      {count !== undefined && <span className="text-xs text-dim tabular-nums group-data-[over]:text-white">{count}</span>}
       {/* 件数の右の場所は、ボタンが無い行でも同じ幅を空けておく */}
       <span className="flex min-w-[18px] justify-end">{trailing}</span>
     </div>

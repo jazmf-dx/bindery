@@ -76,6 +76,9 @@ export type Tag = { id: number; name: string; count: number };
 /** 仮想フォルダ。`count` は直接入っているファイルの数。 */
 export type VFolder = { id: number; name: string; parentId: number | null; count: number };
 
+/** アプリの設定（src-tauri/src/settings.rs。settings.json）。 */
+export type AppSettings = { autoUpdate: boolean };
+
 /** Rust から届く知らせ（src-tauri/src/library.rs）。 */
 export const FILES_CHANGED = "files-changed";
 export const SCAN_STATE = "scan-state";
@@ -127,6 +130,9 @@ export const api = {
   relinkFile: (id: number, path: string) => invoke<void>("relink_file", { id, path }),
   /** 行方不明のファイルの記録を外す（付けたタグ・仮想フォルダ・メモも消える）。外した数を返す。 */
   forgetFiles: (ids: number[]) => invoke<number>("forget_files", { ids }),
+
+  getAppSettings: () => invoke<AppSettings>("get_app_settings"),
+  setAppSettings: (settings: AppSettings) => invoke<AppSettings>("set_app_settings", { settings }),
 
   /** ログのファイルを Finder / エクスプローラーで表示する。 */
   revealLog: () => invoke<void>("reveal_log"),

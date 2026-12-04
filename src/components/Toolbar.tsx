@@ -3,7 +3,8 @@
  * サイドバーを隠したときは、開くボタンを左端に出し、macOS のウィンドウのボタンの分だけ左を空ける。
  */
 import { useRef, useState } from "react";
-import { ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, ChevronDown, LayoutGrid, LayoutList, PanelLeftOpen, PanelRightClose, PanelRightOpen, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, ChevronDown, LayoutGrid, LayoutList, Monitor, Moon, PanelLeftOpen, PanelRightClose, PanelRightOpen, RefreshCw, Search, SlidersHorizontal, Sun, X } from "lucide-react";
+import { appearanceLabel, nextAppearance } from "../lib/appearance";
 import { keyLabel, runCommand, SEARCH_FIELD } from "../lib/commands";
 import { composing } from "../lib/ime";
 import { dragRegion } from "../lib/titleBar";
@@ -123,6 +124,7 @@ export function Toolbar() {
           <RefreshCw size={14} className={scanning ? "animate-spin" : ""} />
           <span className="@max-2xl:hidden">{scanning ? "読み込み中…" : "読み直す"}</span>
         </button>
+        <ThemeToggle />
         <button
           className={`${iconButton} ${detailsOpen ? "text-dim" : "text-accent"}`}
           title={`詳細パネルを${detailsOpen ? "隠す" : "表示"}（${keyLabel("view.details")}）`}
@@ -134,6 +136,22 @@ export function Toolbar() {
       </div>
       <FilterRow display={<DisplayControls />} />
     </header>
+  );
+}
+
+/** 外観を 1 クリックで：システム → ライト → ダーク（stockroom の ThemeToggle と同じ。アイコンはいまの選択）。設定画面の「外観」でも選べる。 */
+function ThemeToggle() {
+  const current = useStore((s) => s.appearance);
+  const next = nextAppearance(current);
+  return (
+    <button
+      title={`外観：${appearanceLabel(current)}（クリックで「${appearanceLabel(next)}」。${keyLabel("view.appearance")}）`}
+      aria-label={`外観を${appearanceLabel(next)}にする`}
+      onClick={() => runCommand("view.appearance")}
+      className={iconButton}
+    >
+      {current === "system" ? <Monitor size={15} /> : current === "light" ? <Sun size={15} /> : <Moon size={15} />}
+    </button>
   );
 }
 
