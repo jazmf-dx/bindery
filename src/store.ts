@@ -48,7 +48,57 @@ export type Editing =
   | { kind: "tag"; id: number }
   | { kind: "folder"; id: number };
 
+export type ToastKind = "success" | "info" | "error";
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface ToastOptions {
+  title: string;
+  /** 2 行目の控えめな文（理由・件数）。 */
+  detail?: string;
+  kind?: ToastKind;
+  action?: ToastAction;
+  /** 消えるまでの ms（0 は閉じるまで）。指している・フォーカスがあるあいだと、ウィンドウが見えないあいだは止まる。省くと種類と長さで決める（`toastDuration`）。 */
+  duration?: number;
+  /** その場で書き換える（「…しています」のあとの結果）。まだ出ているときだけ。 */
+  replace?: number;
+}
+
+export interface Toast extends Required<Pick<ToastOptions, "title" | "kind" | "duration">> {
+  id: number;
+  /** その場で書き換えるたびに増える。残り時間の帯を最初からにする。 */
+  rev: number;
+  detail?: string;
+  action?: ToastAction;
+  leaving?: boolean;
+}
+
+/** アップデートをダウンロード中（lib/update.ts）。 */
+export interface Updating {
+  done: number;
+  total: number | null;
+  installing?: boolean;
+}
+
+/** ウィンドウの上に重ねるダイアログ。開いているあいだ、一覧のキーは止まる（`data-modal`）。 */
+export type Dialog = "settings" | null;
+
+/** 消えるまでの時間（stockroom の docs/NOTIFICATIONS.md）。エラーは読むまで残す。 */
+export function toastDuration(kind: ToastKind, text: string, action: boolean): number {
+  if (kind === "error") return 0;
+  const read = 4000 + 80 * text.length;
+  return Math.round(Math.min(12_000, Math.max(action ? 8000 : 5000, read)));
+}
+
+let toastSeq = 0;
+
 type State = {
+  toasts: Toast[];
+  updating: Updating | null;
+  dialog: Dialog;
   roots: Root[];
   /** 今の場所のファイル（データベースから読んだまま）。 */
   allFiles: FileRow[];
@@ -86,6 +136,12 @@ type State = {
   gridCols: number;
   /** 外観（システムに合わせる・ライト・ダーク）。この端末で覚える（lib/appearance.ts）。 */
   appearance: Appearance;
+
+  setUpdating: (u: Updating | null) => void;
+  openDialog: (d: Dialog) => void;
+  toast: (message: string, error?: boolean, action?: ToastAction) => void;
+  notify: (t: ToastOptions) => number;
+  dismissToast: (id: number) => void;
 
   load: () => Promise<void>;
   go: (place: Place) => void;
@@ -167,12 +223,12 @@ let pendingSelect: string[] = [];
 let loading: Promise<void> | null = null;
 let again = false;
 
-/** 失敗したら、ダイアログで知らせてから読み直す。 */
+/** 失敗したら、トーストで知らせてから読み直す。 */
 async function attempt(title: string, f: () => Promise<unknown>) {
   try {
     await f();
   } catch (e) {
-    await message(String(e), { title, kind: "warning" });
+    useStore.getState().notify({ title, detail: String(e), kind: "error" });
   }
   await useStore.getState().load();
 }
@@ -211,6 +267,9 @@ export const useStore = create<State>((set, get) => ({
   prefs: loadPrefs(),
   gridCols: 1,
   appearance: cachedAppearance(),
+  toasts: [],
+  updating: null,
+  dialog: null,
 
   // 読み直しが重なったら、終わったあとに 1 回だけもう一度読む（届いた知らせを取りこぼさない）。
   load: () => {
@@ -326,6 +385,29 @@ export const useStore = create<State>((set, get) => ({
   toggleSidebar: () => setPrefs({ sidebarOpen: !get().prefs.sidebarOpen }),
   toggleDetails: () => setPrefs({ detailsOpen: !get().prefs.detailsOpen }),
   setPanelWidth: (panel, px) => setPrefs(panel === "sidebar" ? { sidebarWidth: clampWidth(panel, px) } : { detailsWidth: clampWidth(panel, px) }),
+  setUpdating: (updating) => set({ updating }),
+  openDialog: (dialog) => set({ dialog }),
+  toast: (message, error, action) => get().notify({ title: message, kind: error ? "error" : "info", action }),
+  notify: ({ title, detail, kind = "info", action, duration, replace }) => {
+    const rev = ++toastSeq;
+    const fields = { title, detail, kind, action, rev, duration: duration ?? toastDuration(kind, title + (detail ?? ""), !!action) };
+    if (replace !== undefined && get().toasts.some((x) => x.id === replace && !x.leaving)) {
+      set({ toasts: get().toasts.map((x) => (x.id === replace ? { ...fields, id: replace } : x)) });
+      return replace;
+    }
+    const t: Toast = { ...fields, id: rev };
+    // 同時に出すのは数個まで（desktop-platform UI Standard §5）。古いほうから消す
+    const live = get().toasts.filter((x) => !x.leaving);
+    for (const old of live.slice(0, Math.max(0, live.length - 3))) get().dismissToast(old.id);
+    set({ toasts: [...get().toasts, t] });
+    return t.id;
+  },
+  dismissToast: (id) => {
+    if (!get().toasts.some((t) => t.id === id && !t.leaving)) return;
+    // 先に印を付けて、消えるアニメーションを見せてから取り除く
+    set({ toasts: get().toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t)) });
+    setTimeout(() => set({ toasts: get().toasts.filter((t) => t.id !== id) }), 200);
+  },
   setAppearance: (appearance) => {
     applyAppearance(appearance);
     set({ appearance });
@@ -394,7 +476,7 @@ export const useStore = create<State>((set, get) => ({
     try {
       infos = await api.inspectPaths(paths);
     } catch (e) {
-      await message(String(e), { title: "フォルダを登録できませんでした", kind: "warning" });
+      get().notify({ title: "フォルダを登録できませんでした", detail: String(e), kind: "error" });
       return;
     }
     const dirs = infos.filter((p) => p.isDir);
@@ -431,11 +513,11 @@ export const useStore = create<State>((set, get) => ({
     if (others > 0) failed.push(`ファイル ${others} 件は登録していません（登録できるのはフォルダだけです）。`);
     if (last !== null) get().go({ kind: "root", id: last, dir: "" });
     else await get().load();
-    if (failed.length) await message(failed.join("\n"), { title: last === null ? "フォルダを登録できませんでした" : "一部を登録できませんでした", kind: "warning" });
+    if (failed.length) get().notify({ title: last === null ? "フォルダを登録できませんでした" : "一部を登録できませんでした", detail: failed.join("\n"), kind: "error" });
   },
 
   revealRoot: (id, dir) => {
-    api.revealRoot(id, dir).catch((e) => message(String(e), { title: "表示できませんでした", kind: "warning" }));
+    api.revealRoot(id, dir).catch((e) => get().notify({ title: "表示できませんでした", detail: String(e), kind: "error" }));
   },
 
   removeRoot: async (id) => {
@@ -457,7 +539,7 @@ export const useStore = create<State>((set, get) => ({
     const { dirFocus } = get();
     if (dirFocus !== null) return get().enterDir(dirFocus);
     const ids = get().selected;
-    if (ids.length) api.openFiles(ids).catch((e) => message(String(e), { title: "開けませんでした", kind: "warning" }));
+    if (ids.length) api.openFiles(ids).catch((e) => get().notify({ title: "開けませんでした", detail: String(e), kind: "error" }));
   },
   quickLook: () => {
     // 選んでいるファイルがあるときだけ出す（フォルダの行を選んでいるときは出さない）
@@ -467,7 +549,7 @@ export const useStore = create<State>((set, get) => ({
   closePreview: () => set({ previewOpen: false }),
   revealSelected: () => {
     const id = get().selected[0];
-    if (id !== undefined) api.revealFile(id).catch((e) => message(String(e), { title: "表示できませんでした", kind: "warning" }));
+    if (id !== undefined) api.revealFile(id).catch((e) => get().notify({ title: "表示できませんでした", detail: String(e), kind: "error" }));
   },
   copyPaths: () => {
     const { files, selected } = get();
@@ -595,7 +677,7 @@ async function addFilesByFolder(paths: string[]) {
   const st = useStore.getState();
   const files = paths.filter((p) => kindOfPath(p) !== null);
   if (files.length === 0) {
-    await message("扱えるのは PDF・オフィス文書・テキストです。", { title: "このファイルは扱えません", kind: "info" });
+    st.notify({ title: "このファイルは扱えません", detail: "扱えるのは PDF・オフィス文書・テキストです。", kind: "info" });
     return;
   }
   const known = files.map((p) => ({ path: p, at: rootFor(p, st.roots) }));
@@ -619,7 +701,7 @@ async function addFilesByFolder(paths: string[]) {
         failed.push(fresh.length > 1 ? `${baseName(dir)}：${String(e)}` : String(e));
       }
     }
-    if (failed.length) await message(failed.join("\n"), { title: "フォルダを登録できませんでした", kind: "warning" });
+    if (failed.length) st.notify({ title: "フォルダを登録できませんでした", detail: failed.join("\n"), kind: "error" });
   }
   if (!last) return;
   st.go({ kind: "root", id: last.id, dir: last.dir });

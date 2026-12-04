@@ -3,6 +3,7 @@
 
 use crate::db::{self, FileRow, Place, Root, Tag, VFolder};
 use crate::library::{self, Shared};
+use crate::settings::{self, AppSettings};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
 
@@ -321,6 +322,23 @@ pub fn reveal_log(app: AppHandle) -> CmdResult<()> {
         std::fs::create_dir_all(&dir).map_err(err)?;
         tauri_plugin_opener::open_path(dir, None::<&str>).map_err(err)
     }
+}
+
+fn settings_path(app: &AppHandle) -> CmdResult<PathBuf> {
+    Ok(settings::path(&app.path().app_config_dir().map_err(err)?))
+}
+
+/// アプリの設定（アップデートを自動で確認するか）。stockroom・renamer と同じ settings.json。
+#[tauri::command]
+pub fn get_app_settings(app: AppHandle) -> CmdResult<AppSettings> {
+    Ok(settings::load(&settings_path(&app)?))
+}
+
+#[tauri::command]
+pub fn set_app_settings(app: AppHandle, settings: AppSettings) -> CmdResult<AppSettings> {
+    let _guard = settings::LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    settings::save(&settings_path(&app)?, &settings).map_err(|e| format!("設定を保存できませんでした: {e}"))?;
+    Ok(settings)
 }
 
 /// The update feed: `plugins.updater.endpoints` of the build's config.

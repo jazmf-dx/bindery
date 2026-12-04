@@ -62,6 +62,8 @@ async function build(): Promise<Menu> {
             about(),
             ...(UPDATES ? [item("help.update")] : []),
             sep(),
+            item("app.settings"),
+            sep(),
             PredefinedMenuItem.new({ item: "Services", text: "サービス" }),
             sep(),
             PredefinedMenuItem.new({ item: "Hide", text: `${APP} を隠す` }),
@@ -80,7 +82,8 @@ async function build(): Promise<Menu> {
       sep(),
       item("vfolder.new"),
       item("tag.new"),
-      ...(isMac ? [] : [sep(), PredefinedMenuItem.new({ item: "Quit", text: "終了" })]),
+      // Windows はアプリメニューが無いので、「設定…」はファイルの最後（desktop-platform UI Standard §9.2）
+      ...(isMac ? [] : [sep(), item("app.settings"), sep(), PredefinedMenuItem.new({ item: "Quit", text: "終了" })]),
     ]),
     submenu("編集", [
       PredefinedMenuItem.new({ item: "Undo", text: "取り消す" }),
@@ -131,7 +134,12 @@ async function build(): Promise<Menu> {
           ]),
         ]
       : []),
-    submenu("ヘルプ", [item("help.shortcuts"), sep(), item("help.log"), ...(isMac ? [] : [...(UPDATES ? [item("help.update")] : []), sep(), about()])]),
+    submenu("ヘルプ", [
+      item("help.shortcuts"),
+      ...(UPDATES ? [item("help.releaseNotes")] : []),
+      item("help.log"),
+      ...(isMac ? [] : [sep(), ...(UPDATES ? [item("help.update")] : []), item("help.about")]),
+    ]),
   ];
   return Menu.new({ items: await Promise.all(menus) });
 }

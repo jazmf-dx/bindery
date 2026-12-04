@@ -8,7 +8,7 @@ import { appearanceLabel, nextAppearance, type Appearance } from "./appearance";
 import { api } from "./api";
 import { composing } from "./ime";
 import { warn } from "./log";
-import { checkForUpdate } from "./update";
+import { checkForUpdate, openReleaseNotes } from "./update";
 import { useStore } from "../store";
 import { useShortcutHelp } from "../components/ShortcutHelp";
 
@@ -128,6 +128,9 @@ export const COMMANDS: Command[] = [
     run: () => st().setAppearance(nextAppearance(st().appearance)),
   },
   ...(["system", "light", "dark"] as Appearance[]).map((a) => ({ id: `view.appearance.${a}`, label: appearanceLabel(a), run: () => st().setAppearance(a) })),
+  // 設定（desktop-platform UI Standard §9）：⌘, で 1 つのダイアログ。「Bindery について」も同じ画面（アップデートの節にアイコン・名前・版がある）
+  { id: "app.settings", label: "設定…", keys: ["Mod+,"], inFields: true, run: () => st().openDialog("settings") },
+  { id: "help.about", label: "Bindery について", run: () => st().openDialog("settings") },
   {
     id: "help.shortcuts",
     label: "キーボードショートカット",
@@ -135,6 +138,7 @@ export const COMMANDS: Command[] = [
     keys: ["?"],
     run: () => useShortcutHelp.getState().setOpen(true),
   },
+  { id: "help.releaseNotes", label: "このバージョンの更新内容", run: () => openReleaseNotes() },
   { id: "help.update", label: "アップデートを確認…", run: () => checkForUpdate(true) },
   { id: "help.log", label: "ログを表示", run: () => api.revealLog().catch((e) => warn("reveal log", e)) },
 ];
@@ -173,6 +177,8 @@ function inField(e: KeyboardEvent): boolean {
 export function listenCommandKeys(): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (composing(e)) return;
+    // ダイアログが開いているあいだ、一覧のキーは受けない（SettingsFrame は `data-modal`）
+    if (document.querySelector("[data-modal]")) return;
     const field = inField(e);
     const cmd = COMMANDS.find(
       (c) => (!field || c.inFields) && c.keys?.some((k) => !(menuTakesMod && k.includes("Mod+")) && matches(k, e)),

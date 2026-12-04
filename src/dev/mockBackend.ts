@@ -17,6 +17,7 @@ const tags: Omit<Tag, "count">[] = [];
 const vfolders: Omit<VFolder, "count">[] = [];
 let nextId = 1;
 let scanning = false;
+let appSettings = { autoUpdate: true };
 
 const SAMPLE = [
   "見積書_2026-10.pdf",
@@ -282,6 +283,11 @@ export function installMockBackend() {
           window.alert(String(a.message));
           return null;
         }
+        case "get_app_settings":
+          return appSettings;
+        case "set_app_settings":
+          appSettings = a.settings as { autoUpdate: boolean };
+          return appSettings;
         case "reveal_log":
         case "open_release_page":
         case "system_proxy":

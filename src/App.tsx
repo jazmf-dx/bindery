@@ -5,18 +5,21 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { ContextMenu } from "./components/ContextMenu";
 import { Details } from "./components/Details";
 import { DragLayer } from "./components/DragLayer";
 import { DropZone } from "./components/DropZone";
 import { FileList } from "./components/FileList";
 import { Preview } from "./components/Preview";
 import { ResizeHandle } from "./components/ResizeHandle";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { ShortcutHelp } from "./components/ShortcutHelp";
 import { Sidebar } from "./components/Sidebar";
+import { Toasts } from "./components/Toasts";
 import { Toolbar } from "./components/Toolbar";
 import { api, FILES_CHANGED, SCAN_STATE } from "./lib/api";
 import { listenCommandKeys } from "./lib/commands";
-import { scheduleUpdateCheck } from "./lib/update";
+import { loadAppVersion, scheduleUpdateCheck } from "./lib/update";
 import type { Panel } from "./lib/view";
 import { useStore } from "./store";
 
@@ -30,6 +33,7 @@ export default function App() {
       listen<boolean>(SCAN_STATE, (e) => useStore.getState().setScanning(e.payload)),
     ];
     const stopKeys = listenCommandKeys();
+    void loadAppVersion();
     const stopUpdate = scheduleUpdateCheck();
     return () => {
       unlisten.forEach((p) => p.then((f) => f()).catch(() => {}));
@@ -39,6 +43,7 @@ export default function App() {
   }, []);
 
   const prefs = useStore((s) => s.prefs);
+  const dialog = useStore((s) => s.dialog);
   // 境目をドラッグしているあいだは、幅の動きを止める
   const [resizing, setResizing] = useState(false);
 
@@ -57,7 +62,10 @@ export default function App() {
       </SidePanel>
       <DragLayer />
       <DropZone />
+      {dialog === "settings" && <SettingsDialog />}
       <ShortcutHelp />
+      <ContextMenu />
+      <Toasts />
     </div>
   );
 }
