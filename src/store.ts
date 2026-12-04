@@ -126,6 +126,8 @@ type State = {
   /** Shift クリックの起点。 */
   anchor: number | null;
   scanning: boolean;
+  /** 最後に読み込み（照合）が終わった日時（ミリ秒）。このアプリを開いてから 1 度も終わっていなければ null。 */
+  scannedAt: number | null;
   missingCount: number;
   recentCount: number;
   drag: Drag | null;
@@ -260,6 +262,7 @@ export const useStore = create<State>((set, get) => ({
   selected: [],
   anchor: null,
   scanning: false,
+  scannedAt: null,
   missingCount: 0,
   recentCount: 0,
   drag: null,
@@ -462,7 +465,7 @@ export const useStore = create<State>((set, get) => ({
     else set({ selected: [next.id], anchor: next.id, dirFocus: null });
   },
 
-  setScanning: (scanning) => set({ scanning }),
+  setScanning: (scanning) => set((s) => ({ scanning, scannedAt: s.scanning && !scanning ? Date.now() : s.scannedAt })),
   setDrag: (drag) => set({ drag }),
   setEditing: (editing) => set({ editing }),
 
