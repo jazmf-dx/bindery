@@ -157,7 +157,7 @@ export function installMockBackend() {
               case "recent":
                 return isRecent(f);
               case "root":
-                return !f.missing && f.rootId === p.id && dirOf(f) === p.dir;
+                return !f.missing && f.rootId === p.id && (dirOf(f) === p.dir || (!!p.deep && (p.dir === "" || dirOf(f).startsWith(`${p.dir}/`))));
               case "tag":
                 return f.tags.includes(p.id);
               case "folder":

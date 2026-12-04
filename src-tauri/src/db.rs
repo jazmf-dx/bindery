@@ -273,11 +273,13 @@ pub enum Place {
     /// 最近、中身が変わったものと新しく増えたもの（`RECENT_DAYS` 日のうちに気付いたもの。行方不明を除く）
     Recent,
     /// 登録フォルダ（`dir` が空）か、その中のフォルダに直接入っているもの
-    /// （下のフォルダの中身は含めない。Finder と同じ）
+    /// （下のフォルダの中身は含めない。Finder と同じ）。`deep` なら下のフォルダの中身も含める
     Root {
         id: i64,
         #[serde(default)]
         dir: String,
+        #[serde(default)]
+        deep: bool,
     },
     Tag {
         id: i64,
@@ -308,10 +310,37 @@ pub fn list_files(conn: &Connection, place: Place) -> rusqlite::Result<Vec<FileR
             "f.missing = 0 AND f.changed_at >= ?1",
             vec![recent_since().into()],
         ),
-        Place::Root { id, dir } => (
+        Place::Root {
+            id,
+            dir,
+            deep: false,
+        } => (
             "f.missing = 0 AND f.root_id = ?1 AND f.dir = ?2",
             vec![id.into(), dir.into()],
         ),
+        // 登録フォルダそのものなら、そのフォルダのファイルすべて
+        Place::Root {
+            id,
+            dir,
+            deep: true,
+        } if dir.is_empty() => ("f.missing = 0 AND f.root_id = ?1", vec![id.into()]),
+        // 中のフォルダなら、そのフォルダと、その下のフォルダのファイル（LIKE の記号は文字として扱う）
+        Place::Root {
+            id,
+            dir,
+            deep: true,
+        } => {
+            let under = format!(
+                "{}/%",
+                dir.replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_")
+            );
+            (
+                "f.missing = 0 AND f.root_id = ?1 AND (f.dir = ?2 OR f.dir LIKE ?3 ESCAPE '\\')",
+                vec![id.into(), dir.into(), under.into()],
+            )
+        }
         // タグ・仮想フォルダでは、行方不明のものも出す（付けた情報は残っているので）
         Place::Tag { id } => (
             "EXISTS (SELECT 1 FROM file_tags t WHERE t.file_id = f.id AND t.tag_id = ?1)",
