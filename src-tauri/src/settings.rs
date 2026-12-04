@@ -24,7 +24,9 @@ pub fn path(config_dir: &Path) -> PathBuf {
 }
 
 pub fn load(path: &Path) -> AppSettings {
-    let Ok(bytes) = fs::read(path) else { return AppSettings::default() };
+    let Ok(bytes) = fs::read(path) else {
+        return AppSettings::default();
+    };
     serde_json::from_slice(&bytes).unwrap_or_else(|e| {
         // Unreadable (edited by hand, cut short): kept aside rather than
         // overwritten by the next save.

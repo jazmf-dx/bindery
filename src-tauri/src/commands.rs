@@ -337,7 +337,8 @@ pub fn get_app_settings(app: AppHandle) -> CmdResult<AppSettings> {
 #[tauri::command]
 pub fn set_app_settings(app: AppHandle, settings: AppSettings) -> CmdResult<AppSettings> {
     let _guard = settings::LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    settings::save(&settings_path(&app)?, &settings).map_err(|e| format!("設定を保存できませんでした: {e}"))?;
+    settings::save(&settings_path(&app)?, &settings)
+        .map_err(|e| format!("設定を保存できませんでした: {e}"))?;
     Ok(settings)
 }
 
